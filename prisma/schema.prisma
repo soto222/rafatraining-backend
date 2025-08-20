@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CLIENT)
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relaciones existentes
+  planAssigns PlanAssign[]
+
+  // 👇 Lados opuestos de las relaciones nombradas
+  createdPlans Plan[] @relation("CreatedPlans")
+  updatedPlans Plan[] @relation("UpdatedPlans")
+}
+
+model Plan {
+  id          Int      @id @default(autoincrement())
+  title       String   @unique   // ← si querés título único; si no, quitá @unique
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy     Int?
+  updatedBy     Int?
+  createdByUser User? @relation("CreatedPlans", fields: [createdBy], references: [id])
+  updatedByUser User? @relation("UpdatedPlans", fields: [updatedBy], references: [id])
+
+  assignedTo PlanAssign[]
+
+  // índices útiles
+  @@index([isPublic])
+  @@index([title])
+  @@index([createdBy])
+  @@index([updatedBy])
+}
+
+
+model PlanAssign {
+  id        Int      @id @default(autoincrement())
+  planId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+}
+
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+enum Status {
+  ACTIVE
+  PENDING
+  DISABLED
+}
